@@ -1,5 +1,6 @@
 
 package com.pretuu.client;
+
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -19,14 +20,13 @@ public class PretuuScreen extends Screen {
     private static final int GREEN = 0xFF36E6A0;
 
     private final Map<String, List<String>> modules = new LinkedHashMap<>();
-    private final Map<String, Boolean> enabled = new HashMap<>();
 
     private String selected = "Combat";
     private String bottomTab = "Settings";
     private TextFieldWidget search;
 
     private int scroll = 0;
-    private int rowHeight = 25;
+    private final int rowHeight = 25;
 
     public PretuuScreen(Text title) {
         super(title);
@@ -35,13 +35,13 @@ public class PretuuScreen extends Screen {
 
     private void add(String category, String... names) {
         modules.put(category, Arrays.asList(names));
+
         for (String name : names) {
-            enabled.put(name, false);
+            ModuleState.setEnabled(name, false);
         }
     }
 
     private void loadModules() {
-
         add("Combat",
             "Aim Assist", "Anchor Exploder", "Anchor Macro",
             "Anchor Pearl Catch", "Anchor Placer", "Anti Action",
@@ -145,38 +145,51 @@ public class PretuuScreen extends Screen {
 
     @Override
     protected void init() {
-        int w = 150;
         search = new TextFieldWidget(
             textRenderer,
             165, 42,
             Math.max(100, width - 190), 20,
             Text.literal("Search")
         );
+
         search.setPlaceholder(Text.literal("Search modules..."));
         addDrawableChild(search);
+    }
+
+    private List<String> getFilteredModules() {
+        List<String> list = new ArrayList<>();
+
+        String query = search == null ? "" :
+            search.getText().toLowerCase(Locale.ROOT);
+
+        for (String module : modules.get(selected)) {
+            if (module.toLowerCase(Locale.ROOT).contains(query)) {
+                list.add(module);
+            }
+        }
+
+        return list;
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, width, height, BG);
 
-        // Header
         ctx.fill(0, 0, width, 32, PANEL);
-        ctx.drawTextWithShadow(textRenderer,
-            Text.literal("PRETUU"),
-            14, 11, CYAN);
-        ctx.drawTextWithShadow(textRenderer,
-            Text.literal("CLIENT 1.21.11"),
-            85, 11, GRAY);
 
-        // Sidebar
+        ctx.drawTextWithShadow(textRenderer,
+            Text.literal("PRETUU"), 14, 11, CYAN);
+
+        ctx.drawTextWithShadow(textRenderer,
+            Text.literal("CLIENT 1.21.11"), 85, 11, GRAY);
+
         ctx.fill(8, 38, 148, height - 42, PANEL);
 
         ctx.drawTextWithShadow(textRenderer,
-            Text.literal("CATEGORIES"),
-            18, 48, CYAN);
+            Text.literal("CATEGORIES"), 18, 48, CYAN);
 
         int cy = 70;
+
         for (String category : modules.keySet()) {
             boolean active = selected.equals(category);
 
@@ -186,8 +199,7 @@ public class PretuuScreen extends Screen {
             }
 
             ctx.drawTextWithShadow(textRenderer,
-                Text.literal(category),
-                23, cy + 2,
+                Text.literal(category), 23, cy + 2,
                 active ? CYAN : WHITE);
 
             ctx.drawTextWithShadow(textRenderer,
@@ -197,29 +209,18 @@ public class PretuuScreen extends Screen {
             cy += 25;
         }
 
-        // Main panel
         int left = 158;
         int right = width - 10;
 
         ctx.fill(left, 38, right, height - 42, PANEL);
 
         ctx.drawTextWithShadow(textRenderer,
-            Text.literal(selected.toUpperCase()),
-            165, 69, CYAN);
+            Text.literal(selected.toUpperCase()), 165, 69, CYAN);
 
         ctx.drawTextWithShadow(textRenderer,
-            Text.literal("MODULES"),
-            165, 84, GRAY);
+            Text.literal("MODULES"), 165, 84, GRAY);
 
-        List<String> list = new ArrayList<>();
-        String query = search == null ? "" :
-            search.getText().toLowerCase(Locale.ROOT);
-
-        for (String module : modules.get(selected)) {
-            if (module.toLowerCase(Locale.ROOT).contains(query)) {
-                list.add(module);
-            }
-        }
+        List<String> list = getFilteredModules();
 
         int startY = 108;
         int visibleHeight = height - 165;
@@ -234,21 +235,24 @@ public class PretuuScreen extends Screen {
             String name = list.get(i);
             int y = startY + i * rowHeight - scroll;
 
-            if (y < startY - rowHeight ||
-                y > height - 53) continue;
+            if (y < startY - rowHeight || y > height - 53) {
+                continue;
+            }
 
-            boolean on = enabled.getOrDefault(name, false);
+            boolean on = ModuleState.isEnabled(name);
+
+            boolean hovered =
+                mouseX >= left + 7 && mouseX <= right - 7 &&
+                mouseY >= y && mouseY <= y + 21;
 
             ctx.fill(left + 7, y, right - 7, y + 21,
-                mouseX >= left + 7 && mouseX <= right - 7 &&
-                mouseY >= y && mouseY <= y + 21
-                    ? PANEL2 : 0xFF131B23);
+                hovered ? PANEL2 : 0xFF131B23);
 
             ctx.drawTextWithShadow(textRenderer,
-                Text.literal(name),
-                left + 14, y + 7, WHITE);
+                Text.literal(name), left + 14, y + 7, WHITE);
 
             int toggleX = right - 49;
+
             ctx.fill(toggleX, y + 5, toggleX + 34, y + 17,
                 on ? GREEN : 0xFF3A4652);
 
@@ -260,7 +264,6 @@ public class PretuuScreen extends Screen {
 
         ctx.disableScissor();
 
-        // Bottom navigation
         ctx.fill(8, height - 35, width - 8, height - 8, PANEL);
 
         String[] tabs = {
@@ -268,6 +271,7 @@ public class PretuuScreen extends Screen {
         };
 
         int tx = 18;
+
         for (String tab : tabs) {
             int color = bottomTab.equals(tab) ? CYAN : GRAY;
 
@@ -280,9 +284,85 @@ public class PretuuScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
     }
 
-    
-@Override
-public boolean mouseClicked(Click click, boolean doubled) {
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        double mouseX = click.x();
+        double mouseY = click.y();
+        int button = click.button();
+
+        if (super.mouseClicked(click, doubled)) {
+            return true;
+        }
+
+        if (button == 0) {
+            int cy = 70;
+
+            for (String category : modules.keySet()) {
+                if (mouseX >= 13 && mouseX <= 143 &&
+                    mouseY >= cy - 4 && mouseY <= cy + 17) {
+
+                    selected = category;
+                    scroll = 0;
+                    return true;
+                }
+
+                cy += 25;
+            }
+
+            int left = 158;
+            int right = width - 10;
+            int startY = 108;
+
+            List<String> list = getFilteredModules();
+
+            for (int i = 0; i < list.size(); i++) {
+                int y = startY + i * rowHeight - scroll;
+
+                if (y < startY - rowHeight || y > height - 53) {
+                    continue;
+                }
+
+                if (mouseX >= left + 7 && mouseX <= right - 7 &&
+                    mouseY >= y && mouseY <= y + 21) {
+
+                    String name = list.get(i);
+                    ModuleState.toggle(name);
+                    return true;
+                }
+            }
+
+            String[] tabs = {
+                "Settings", "Themes", "Configs", "HUD Editor"
+            };
+
+            int tx = 18;
+
+            for (String tab : tabs) {
+                int tw = tab.length() * 7 + 25;
+
+                if (mouseY >= height - 35 &&
+                    mouseX >= tx - 3 && mouseX <= tx + tw) {
+
+                    bottomTab = tab;
+                    return true;
+                }
+
+                tx += tw;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY,
+                                 double horizontalAmount, double verticalAmount) {
+        scroll -= (int) (verticalAmount * rowHeight * 3);
+        scroll = Math.max(0, scroll);
+        return true;
+    }
+}
+lic boolean mouseClicked(Click click, boolean doubled) {
     double mouseX = click.x();
     double mouseY = click.y();
     int button = click.button();
@@ -317,7 +397,7 @@ public boolean mouseClicked(Click click, boolean doubled) {
 
         for (String module : modules.get(selected)) {
             if (module.toLowerCase(Locale.ROOT).contains(query)) {
-                list.add(module);
+                ModuleState.toggle(name);
             }
         }
 
