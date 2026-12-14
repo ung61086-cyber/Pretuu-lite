@@ -1,6 +1,6 @@
 
 package com.pretuu.client;
-
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -280,82 +280,84 @@ public class PretuuScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
     }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
+    
+@Override
+public boolean mouseClicked(Click click, boolean doubled) {
+    double mouseX = click.x();
+    double mouseY = click.y();
+    int button = click.button();
 
-            // Sidebar
-            int cy = 70;
-            for (String category : modules.keySet()) {
-                if (mouseX >= 13 && mouseX <= 143 &&
-                    mouseY >= cy - 4 && mouseY <= cy + 17) {
-                    selected = category;
-                    scroll = 0;
-                    return true;
-                }
-                cy += 25;
-            }
-
-            // Module toggles
-            int left = 158;
-            int right = width - 10;
-            int startY = 108;
-
-            List<String> list = new ArrayList<>();
-            String query = search.getText().toLowerCase(Locale.ROOT);
-
-            for (String module : modules.get(selected)) {
-                if (module.toLowerCase(Locale.ROOT).contains(query)) {
-                    list.add(module);
-                }
-            }
-
-            for (int i = 0; i < list.size(); i++) {
-                int y = startY + i * rowHeight - scroll;
-
-                if (mouseX >= left + 7 && mouseX <= right - 7 &&
-                    mouseY >= y && mouseY <= y + 21) {
-
-                    String name = list.get(i);
-                    enabled.put(name,
-                        !enabled.getOrDefault(name, false));
-                    return true;
-                }
-            }
-
-            // Bottom tabs
-            String[] tabs = {
-                "Settings", "Themes", "Configs", "HUD Editor"
-            };
-
-            int tx = 18;
-            for (String tab : tabs) {
-                int tw = tab.length() * 7 + 25;
-
-                if (mouseY >= height - 35 &&
-                    mouseX >= tx - 3 && mouseX <= tx + tw) {
-                    bottomTab = tab;
-                    return true;
-                }
-                tx += tw;
-            }
-        }
-
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean mouseScrolled(
-        double mouseX, double mouseY,
-        double horizontalAmount, double verticalAmount
-    ) {
-        scroll -= (int) (verticalAmount * 25);
-        scroll = Math.max(0, scroll);
+    // Cho phép ô tìm kiếm nhận thao tác trước
+    if (super.mouseClicked(click, doubled)) {
         return true;
     }
 
-    @Override
-    public boolean shouldPause() {
-        return false;
+    if (button == 0) {
+        // Sidebar
+        int cy = 70;
+
+        for (String category : modules.keySet()) {
+            if (mouseX >= 13 && mouseX <= 143 &&
+                mouseY >= cy - 4 && mouseY <= cy + 17) {
+                selected = category;
+                scroll = 0;
+                return true;
+            }
+            cy += 25;
+        }
+
+        // Module toggles
+        int left = 158;
+        int right = width - 10;
+        int startY = 108;
+
+        List<String> list = new ArrayList<>();
+        String query = search == null ? "" :
+            search.getText().toLowerCase(Locale.ROOT);
+
+        for (String module : modules.get(selected)) {
+            if (module.toLowerCase(Locale.ROOT).contains(query)) {
+                list.add(module);
+            }
+        }
+
+        for (int i = 0; i < list.size(); i++) {
+            int y = startY + i * rowHeight - scroll;
+
+            if (y < startY - rowHeight || y > height - 53) {
+                continue;
+            }
+
+            if (mouseX >= left + 7 && mouseX <= right - 7 &&
+                mouseY >= y && mouseY <= y + 21) {
+
+                String name = list.get(i);
+                enabled.put(name,
+                    !enabled.getOrDefault(name, false));
+                return true;
+            }
+        }
+
+        // Bottom tabs
+        String[] tabs = {
+            "Settings", "Themes", "Configs", "HUD Editor"
+        };
+
+        int tx = 18;
+
+        for (String tab : tabs) {
+            int tw = tab.length() * 7 + 25;
+
+            if (mouseY >= height - 35 &&
+                mouseX >= tx - 3 && mouseX <= tx + tw) {
+                bottomTab = tab;
+                return true;
+            }
+
+            tx += tw;
+        }
     }
+
+    return false;
 }
+    
